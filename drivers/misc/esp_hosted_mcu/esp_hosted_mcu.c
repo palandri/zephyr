@@ -511,7 +511,8 @@ static void esp_hosted_mcu_priv_event(struct esp_hosted_mcu_data *data, const ui
 			 */
 			data->rx_stride_aligned =
 				(cfg->e2h_mode == ESP_HOSTED_MCU_SDIO_TX_MODE_SW_AGGR);
-			LOG_INF("coprocessor SDIO e2h mode %u", cfg->e2h_mode);
+			LOG_INF("coprocessor SDIO e2h mode %u, %u x 512 B per aggregate",
+				cfg->e2h_mode, cfg->e2h_bufsz_512b);
 		} else {
 			/* Other private tags are not consumed. */
 		}
@@ -620,8 +621,10 @@ static void esp_hosted_mcu_event_task(void *p1, void *p2, void *p3)
 	const struct esp_hosted_mcu_config *cfg = dev->config;
 	struct esp_hosted_mcu_data *data = dev->data;
 	/*
-	 * Sized for one full read plus a carried-over partial frame, so a
-	 * batch split by the transport can be rejoined in place.
+	 * Sized for one full aggregate plus a carried-over partial frame and
+	 * the alignment gap before it, so a batch split by the transport can
+	 * be rejoined in place. The coprocessor aggregates several frames in
+	 * one transfer, so this is much larger than a single frame.
 	 *
 	 * A transport may hand this buffer straight to DMA, and cache
 	 * maintenance around a DMA receive works on whole cache lines. If the
@@ -629,7 +632,8 @@ static void esp_hosted_mcu_event_task(void *p1, void *p2, void *p3)
 	 * transfer would discard that object's dirty bytes on a write-back
 	 * cache, so keep it on its own lines.
 	 */
-	static uint8_t rx[2 * ESP_HOSTED_MCU_FRAME_SIZE] __aligned(ESP_HOSTED_MCU_DMA_ALIGN);
+	static uint8_t rx[ESP_HOSTED_MCU_RX_MAX + ESP_HOSTED_MCU_FRAME_SIZE +
+			  ESP_HOSTED_MCU_DMA_ALIGN] __aligned(ESP_HOSTED_MCU_DMA_ALIGN);
 	uint16_t carry = 0;
 	/* Leading gap that keeps the receive target aligned: pad + carry
 	 * always equals ROUND_UP(carry, ESP_HOSTED_MCU_DMA_ALIGN), so a

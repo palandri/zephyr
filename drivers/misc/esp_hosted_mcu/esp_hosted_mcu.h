@@ -50,6 +50,15 @@ typedef enum {
 #define ESP_HOSTED_MCU_HEADER_SIZE (sizeof(struct esp_hosted_mcu_header))
 #define ESP_HOSTED_MCU_MAX_PAYLOAD (ESP_HOSTED_MCU_FRAME_SIZE - ESP_HOSTED_MCU_HEADER_SIZE)
 
+/*
+ * Largest single receive transfer. In SW_AGGR the coprocessor packs several
+ * frames into one SLC buffer and advertises its size in the boot event; the
+ * current coprocessor reports 31 x 512 B (15872 B). The whole aggregate must
+ * be read in one transfer: the FIFO is addressed from its end, so reading
+ * only a prefix/suffix of the batch silently drops the other frames.
+ */
+#define ESP_HOSTED_MCU_RX_MAX (16 * 1024)
+
 /* SDIO rounds a short transfer up to the next word, SPI DMA needs the same. */
 BUILD_ASSERT(ESP_HOSTED_MCU_FRAME_SIZE % 4 == 0,
 	     "esp-hosted-mcu frame size must be a multiple of 4 bytes");
@@ -194,10 +203,11 @@ struct esp_hosted_mcu_transport_api {
 	/* Bring the link up: configure bus/GPIOs, reset the coprocessor. */
 	int (*init)(const struct device *dev);
 	/*
-	 * Exchange one frame. tx may be NULL for a receive-only poll; rx
-	 * receives up to ESP_HOSTED_MCU_FRAME_SIZE bytes. Returns the number of
-	 * valid rx bytes, 0 if the coprocessor had nothing, -ECONNRESET for the
-	 * first receive after reattach reopened the link, negative on error.
+	 * Exchange one transport buffer. tx may be NULL for a receive-only
+	 * poll; rx receives up to ESP_HOSTED_MCU_RX_MAX bytes. Returns the
+	 * number of valid rx bytes, 0 if the coprocessor had nothing,
+	 * -ECONNRESET for the first receive after reattach reopened the link,
+	 * negative on error.
 	 */
 	int (*transfer)(const struct device *dev, const uint8_t *tx, uint16_t tx_len, uint8_t *rx);
 	/* True when the coprocessor has asserted data-ready. */

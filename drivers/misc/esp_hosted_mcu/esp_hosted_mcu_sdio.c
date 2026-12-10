@@ -300,6 +300,10 @@ static int esp_hosted_mcu_sdio_open(const struct esp_hosted_mcu_sdio_config *sdi
 		return ret;
 	}
 
+	LOG_INF("SDIO link: %u Hz, %u-bit bus, %u B block, card type %d, cccr 0x%08x",
+		data->card.bus_io.clock, data->card.bus_io.bus_width, data->func1.block_size,
+		data->card.type, data->card.cccr_flags);
+
 	/*
 	 * Raise the open-data-path interrupt so the coprocessor activates its data
 	 * path and starts serving the FIFO. Without this the coprocessor accepts
@@ -594,8 +598,10 @@ static int esp_hosted_mcu_sdio_transfer(const struct device *dev, const uint8_t 
 
 	ret = esp_slc_rx_pending(data, &pending);
 	if (ret == 0 && pending > 0) {
-		if (pending > ESP_HOSTED_MCU_FRAME_SIZE) {
-			pending = ESP_HOSTED_MCU_FRAME_SIZE;
+		if (pending > ESP_HOSTED_MCU_RX_MAX) {
+			LOG_WRN("RX aggregate %u exceeds %u byte buffer", pending,
+				ESP_HOSTED_MCU_RX_MAX);
+			pending = ESP_HOSTED_MCU_RX_MAX;
 		}
 		ret = esp_slc_fifo_xfer(data, NULL, rx, pending);
 		if (ret == 0) {
