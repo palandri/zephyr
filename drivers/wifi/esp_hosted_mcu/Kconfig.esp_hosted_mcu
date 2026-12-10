@@ -31,6 +31,22 @@ config NET_MGMT_EVENT_STACK_SIZE
 config NET_RX_STACK_SIZE
 	default 2560
 
+# Traffic that leaves or enters through the SLC/SDIO path also runs the
+# driver transmit code, the TCP acknowledgment handling and the
+# deferred work of the network workqueue. Measured peaks with the
+# coprocessor on top are above the Zephyr defaults of 1024 for the TCP
+# work queue and 1280 for the network workqueue, so default these
+# threads the driver reaches to 1.5x the peak, rounded up to a multiple
+# of 512 bytes.
+config NET_TCP_WORKQ_STACK_SIZE
+	default 2560
+
+config NET_SOCKETS_SERVICE_STACK_SIZE
+	default 3072
+
+config NET_DEDICATED_WORKQUEUE_STACK_SIZE
+	default 2048
+
 config WIFI_ESP_HOSTED_MCU_AP_STA_MODE
 	bool "Soft-AP interface support"
 	default y if WIFI_USAGE_MODE_STA_AP || WIFI_USAGE_MODE_AP
