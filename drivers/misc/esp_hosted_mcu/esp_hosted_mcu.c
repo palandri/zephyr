@@ -646,25 +646,16 @@ static void esp_hosted_mcu_event_task(void *p1, void *p2, void *p3)
 	ARG_UNUSED(p3);
 
 	while (true) {
-		if (!cfg->transport->data_ready(dev)) {
-			/*
-			 * Block on the transport's data-ready interrupt so a
-			 * queued frame wakes the task immediately. The poll
-			 * interval bounds the wait so a missed interrupt still
-			 * falls back to polling and cannot wedge the receiver.
-			 */
-			cfg->transport->wait_for_rx(
-				dev, K_MSEC(CONFIG_ESP_HOSTED_MCU_EVENT_TASK_POLL_MS));
-			continue;
-		}
+		int got = 0;
 
 		/*
-		 * Drain the frames the coprocessor has queued before sleeping again.
-		 * Polling one frame per tick cannot keep up with a burst and lets
-		 * the coprocessor's receive buffers overrun; keep reading while data is
-		 * ready so TCP and bulk transfers stay responsive. Cap the burst
-		 * and yield between frames so a sustained flood cannot monopolise
-		 * the CPU and starve the network and transmit threads.
+		 * Drain the frames the coprocessor has queued. The transport's
+		 * transfer already reads the pending-length register and
+		 * returns 0 when there is nothing to read, so a separate
+		 * data_ready() probe per frame only costs another register
+		 * round trip. A 4-byte SDIO register access is not free: at the
+		 * rates this path reaches, those probes are a measurable share
+		 * of the receive cost.
 		 */
 		for (int i = 0; i < ESP_HOSTED_MCU_RX_BURST; i++) {
 			int len = cfg->transport->transfer(dev, NULL, 0, rx + pad + carry);
@@ -708,11 +699,24 @@ static void esp_hosted_mcu_event_task(void *p1, void *p2, void *p3)
 				pad = 0;
 			}
 
-			k_yield();
-
-			if (!cfg->transport->data_ready(dev)) {
-				break;
+			got++;
+			/* Yield in small batches, not after every frame. */
+			if ((i & 3) == 3) {
+				k_yield();
 			}
+		}
+
+		if (got == 0) {
+			/*
+			 * Block on the transport's data-ready interrupt so a
+			 * queued frame wakes the task immediately. The poll
+			 * interval bounds the wait so a missed interrupt still
+			 * falls back to polling and cannot wedge the receiver.
+			 */
+			cfg->transport->wait_for_rx(
+				dev, K_MSEC(CONFIG_ESP_HOSTED_MCU_EVENT_TASK_POLL_MS));
+		} else {
+			k_yield();
 		}
 	}
 }
