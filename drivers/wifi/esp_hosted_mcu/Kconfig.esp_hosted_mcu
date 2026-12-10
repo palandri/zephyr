@@ -24,12 +24,25 @@ if WIFI_ESP_HOSTED_MCU
 # The RPC decode and connection-result dispatch run on the net
 # management event thread; size it for that path.
 config NET_MGMT_EVENT_STACK_SIZE
-	default 2048
+	default 4096
 
 # Received frames are reassembled on the traffic class receive thread
 # before they reach the network stack; size it for sustained traffic.
 config NET_RX_STACK_SIZE
-	default 2560
+	default 8192
+
+# Frames are transmitted to the coprocessor from the traffic class
+# transmit thread, the TCP work queue and the socket service. The
+# SLC/SDIO path uses about 1.3-1.8 KiB, well above the Zephyr defaults,
+# so give every thread that can transmit some headroom.
+config NET_TX_STACK_SIZE
+	default 8192
+
+config NET_TCP_WORKQ_STACK_SIZE
+	default 8192
+
+config NET_SOCKETS_SERVICE_STACK_SIZE
+	default 8192
 
 config WIFI_ESP_HOSTED_MCU_AP_STA_MODE
 	bool "Soft-AP interface support"

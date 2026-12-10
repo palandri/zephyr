@@ -86,11 +86,13 @@ config ESP_HOSTED_MCU_EVENT_TASK_PRIORITY
 
 config ESP_HOSTED_MCU_EVENT_TASK_STACK_SIZE
 	int "Event task stack size"
+	default 8192 if WIFI_ESP_HOSTED_MCU
 	default 4096
 	help
 	  Stack for the receive/event thread. RPC frames are decoded into a
 	  stack-resident Rpc message, so this must accommodate the largest
-	  response the driver handles.
+	  response the driver handles. With the Wi-Fi driver on top the thread
+	  also processes the larger aggregates, so it gets more headroom.
 
 config ESP_HOSTED_MCU_FW_VERSION_MAJOR
 	int "Expected coprocessor firmware major version"
