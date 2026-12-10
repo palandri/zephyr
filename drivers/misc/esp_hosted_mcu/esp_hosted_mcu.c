@@ -327,6 +327,12 @@ static int esp_hosted_mcu_resp_status(const Rpc *resp)
 		return resp->payload.resp_wifi_set_channel.resp;
 	case RpcId_Resp_WifiGetChannel:
 		return resp->payload.resp_wifi_get_channel.resp;
+	case RpcId_Resp_WifiGetConfig:
+		return resp->payload.resp_wifi_get_config.resp;
+	case RpcId_Resp_WifiRestore:
+		return resp->payload.resp_wifi_restore.resp;
+	case RpcId_Resp_WifiSetStorage:
+		return resp->payload.resp_wifi_set_storage.resp;
 	case RpcId_Resp_WifiSetPs:
 		return resp->payload.resp_wifi_set_ps.resp;
 	case RpcId_Resp_WifiGetPs:
